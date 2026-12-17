@@ -88,7 +88,24 @@ psutil poll (every 0.01 s) of the process tree.
 T-Coffee is not included: the Bioconda build aborts when its process ID exceeds a compiled-in limit
 (260000), which happens on hosts with a large `pid_max`.
 
-## 3. Explore the data
+## 3. Score alignments
+
+```bash
+python -m pytest -q                 # unit tests for the scorer (tests/test_score.py)
+python src/score.py score-all       # all methods in results/alignments/
+python src/score.py score-all --methods clustalw muscle5
+```
+
+Writes `results/scores.csv` with columns `family, method, sp, tc, modeler`. Sequences are matched by
+ID (never by row order); `-` and `.` are gaps; residues are compared case-insensitively.
+
+- **SP** (sum-of-pairs, recall): residue pairs aligned in both reference and prediction / pairs
+  aligned in the reference.
+- **Modeler** (precision): shared pairs / pairs aligned in the prediction.
+- **TC** (total column): reference columns with >= 2 residues reproduced exactly as a column in the
+  prediction / all such reference columns.
+
+## 4. Explore the data
 
 `notebooks/01_data_exploration.ipynb` (kernel "Python (msa)") summarizes the families and saves the
 dataset figures to `figures/`.
