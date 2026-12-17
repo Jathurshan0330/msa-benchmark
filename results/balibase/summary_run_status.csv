@@ -1,6 +1,6 @@
-method,ok,not run
-ClustalW,90,128
-Clustal Omega,90,128
-MAFFT,89,129
-MUSCLE5,89,129
-Center-star,89,129
+method,ok,timeout
+ClustalW,218,0
+Clustal Omega,218,0
+MAFFT,218,0
+MUSCLE5,217,1
+Center-star,218,0

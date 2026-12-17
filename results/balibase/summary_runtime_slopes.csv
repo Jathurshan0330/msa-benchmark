@@ -1,8 +1,8 @@
 ,slope_all,slope_all,slope_larger_half,slope_larger_half
 x,n_seqs,total_residues,n_seqs,total_residues
 method,,,,
-ClustalW,1.14,0.75,0.96,1.72
-Clustal Omega,1.08,0.82,0.26,1.0
-MAFFT,1.2,0.82,0.69,1.28
-MUSCLE5,2.15,1.6,1.17,2.02
-Center-star,0.48,0.29,0.69,1.05
+ClustalW,1.28,1.12,1.11,1.83
+Clustal Omega,1.07,1.01,0.44,1.27
+MAFFT,1.35,1.19,0.95,1.63
+MUSCLE5,2.22,1.88,1.6,2.09
+Center-star,0.65,0.55,0.83,1.28

@@ -1,0 +1,22 @@
+run finished: Thu Dec 17 09:39:13 CST 2026
+    218 center_star,ok
+    218 clustalo,ok
+    218 clustalw,ok
+    218 mafft,ok
+      1 method,status
+    217 muscle5,ok
+      1 muscle5,timeout
+Wrote 1089 rows to results/balibase/scores.csv (0 skipped)
+
+               n     sp            tc        modeler       
+                   mean median   mean median    mean median
+method                                                     
+center_star  218  0.552  0.577  0.148  0.068   0.600  0.639
+clustalo     218  0.687  0.737  0.269  0.219   0.710  0.748
+clustalw     218  0.624  0.649  0.212  0.147   0.615  0.645
+mafft        218  0.703  0.746  0.268  0.218   0.714  0.757
+muscle5      217  0.709  0.747  0.270  0.217   0.721  0.761
+[NbConvertApp] Converting notebook 03_balibase_analysis.ipynb to notebook
+[IPKernelApp] WARNING | Kernel is running over TCP without encryption. All communication (including code and outputs) is sent in plain text and is susceptible to eavesdropping. Use IPC transport or launch with kernel manager-provisioned CurveZMQ keys to enable transport encryption.
+[NbConvertApp] Writing 1046012 bytes to 03_balibase_analysis.ipynb
+notebook done (exit 0): Thu Dec 17 09:40:07 CST 2026
