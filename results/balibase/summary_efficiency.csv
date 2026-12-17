@@ -1,0 +1,6 @@
+method,sets,total_runtime_s,median_runtime_s,max_runtime_s,median_mem_mb,max_mem_mb,relative_to_fastest,timeouts (all sets)
+ClustalW,84,11.999,0.079,0.737,5.05,6.55,1.0,0
+Clustal Omega,84,18.589,0.081,2.658,15.545,135.23,1.549,0
+MAFFT,84,58.874,0.372,7.095,21.085,127.68,4.907,0
+MUSCLE5,84,117.31,0.449,20.103,22.505,140.05,9.777,0
+Center-star,84,35.186,0.385,0.731,34.495,39.57,2.932,0

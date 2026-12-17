@@ -2,3 +2,4 @@ clustalw	clustalw	2.1
 clustalo	clustalo	1.2.4
 muscle5	muscle	5.3
 mafft	mafft	7.526
+center_star	biopython	1.88

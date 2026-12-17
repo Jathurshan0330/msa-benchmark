@@ -1,6 +1,7 @@
 # msa-benchmark
 
-Benchmark of multiple sequence alignment tools (ClustalW, Clustal Omega, MUSCLE5, MAFFT) on the 220
+Benchmark of multiple sequence alignment tools (ClustalW, Clustal Omega, MUSCLE5, MAFFT, and our own
+center-star implementation) on the 220
 HOMSTRAD families with at least 3 sequences, using the HOMSTRAD release packaged in the
 [ARIES repository](https://github.com/Singh-Lab/ARIES)[1].
 
@@ -44,6 +45,7 @@ python src/run_tools.py --methods clustalw
 python src/run_tools.py --methods clustalo
 python src/run_tools.py --methods muscle5
 python src/run_tools.py --methods mafft
+python src/run_tools.py --methods center_star
 ```
 
 Other options:
@@ -80,7 +82,15 @@ muscle -align in.fa -output out.fa -threads 1
 
 # MAFFT
 mafft --auto --thread 1 in.fa > out.fa
+
+# Center-star (src/center_star.py)
+python src/center_star.py in.fa out.fa
 ```
+
+Center-star is Gusfield's (1993) method: the sequence with the highest summed pairwise score becomes
+the center, every other sequence is aligned to it (Biopython `PairwiseAligner`, global, BLOSUM62, gap
+open -10, extend -0.5, free end gaps), and the pairwise alignments are merged with "once a gap, always
+a gap". Its runtime includes starting Python and importing Biopython (about 0.25 s per family).
 
 Runtime is wall-clock time around each call. Peak memory is the larger of GNU time's `%M` and a
 psutil poll (every 0.01 s) of the process tree.
@@ -91,12 +101,13 @@ T-Coffee is not included: the Bioconda build aborts when its process ID exceeds 
 ## 3. Score alignments
 
 ```bash
-python -m pytest -q                 # unit tests for the scorer (tests/test_score.py)
+python -m pytest -q                 # unit tests for the scorer and center-star (tests/)
 python src/score.py score-all       # all methods in results/alignments/
-python src/score.py score-all --methods clustalw muscle5
+python src/score.py score-all --methods center_star
 ```
 
-Writes `results/scores.csv` with columns `family, method, sp, tc, modeler`. Sequences are matched by
+Writes `results/scores.csv` with columns `family, method, sp, tc, modeler`. With `--methods`, only
+those methods' rows are replaced; rows for other methods are kept. Sequences are matched by
 ID (never by row order); `-` and `.` are gaps; residues are compared case-insensitively.
 
 - **SP** (sum-of-pairs, recall): residue pairs aligned in both reference and prediction / pairs
@@ -109,3 +120,20 @@ ID (never by row order); `-` and `.` are gaps; residues are compared case-insens
 
 `notebooks/01_data_exploration.ipynb` (kernel "Python (msa)") summarizes the families and saves the
 dataset figures to `figures/`.
+
+## 5. BAliBASE 3 (larger families)
+
+The 218 BAliBASE 3 reference sets (4-142 sequences) from `../ARIES/datasets/BAliBASE` use the same
+scripts with `--dataset balibase`; the default (`homstrad`) is unchanged.
+
+```bash
+python src/prep_balibase.py                                   # -> data/balibase/{inputs,refs}, set_stats.csv, id_map.csv
+mkdir -p logs
+nohup python src/run_tools.py --dataset balibase --timeout 1200 > logs/run_balibase.log 2>&1 &
+python src/score.py score-all --dataset balibase              # -> results/balibase/scores.csv
+```
+
+`set_stats.csv` adds the BAliBASE category (RV11, RV12, RV20, RV30, RV40, RV50, from the set name) and a
+size bin (4-9, 10-24, 25-49, >=50 sequences). Alignments, `runs.csv`, `scores.csv` and
+`tool_versions.txt` go to `results/balibase/`. Scores are computed over the whole reference alignment
+(every sequence), not only BAliBASE's core blocks. Runtimes are single runs.

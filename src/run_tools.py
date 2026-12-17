@@ -1,11 +1,13 @@
 """Align every data/inputs/<fam>.fa with each MSA tool, logging runtime, peak memory and validity.
 
 Outputs: results/alignments/<method>/<fam>.fa, results/runs.csv, results/tool_versions.txt
+With --dataset balibase: data/balibase/inputs -> results/balibase/{alignments,runs.csv,tool_versions.txt}
 Restartable: runs whose output already exists are skipped.
 """
 
 import argparse
 import csv
+import importlib.metadata
 import json
 import os
 import shutil
@@ -23,8 +25,12 @@ from tqdm import tqdm
 
 ROOT = Path(__file__).resolve().parents[1]
 BIN = Path(sys.prefix) / "bin"
-INPUT_DIR = ROOT / "data" / "inputs"
-RESULTS = ROOT / "results"
+DATASETS = {
+    "homstrad": dict(inputs=ROOT / "data" / "inputs", results=ROOT / "results"),
+    "balibase": dict(inputs=ROOT / "data" / "balibase" / "inputs", results=ROOT / "results" / "balibase"),
+}
+INPUT_DIR = DATASETS["homstrad"]["inputs"]
+RESULTS = DATASETS["homstrad"]["results"]
 RUNS_CSV = RESULTS / "runs.csv"
 RUNS_FIELDS = ["family", "method", "runtime_s", "peak_mem_mb", "returncode", "status"]
 
@@ -34,8 +40,11 @@ METHODS = {
     "clustalo": dict(argv=["clustalo", "-i", "in.fa", "-o", "out.fa", "--outfmt=fasta", "--force", "--threads=1"]),
     "muscle5": dict(argv=["muscle", "-align", "in.fa", "-output", "out.fa", "-threads", "1"]),
     "mafft": dict(argv=["mafft", "--auto", "--thread", "1", "in.fa"], stdout=True),
+    "center_star": dict(argv=[sys.executable, str(ROOT / "src" / "center_star.py"), "in.fa", "out.fa"],
+                        absolute=True),
 }
-CONDA_PACKAGES = {"clustalw": "clustalw", "clustalo": "clustalo", "muscle5": "muscle", "mafft": "mafft"}
+CONDA_PACKAGES = {"clustalw": "clustalw", "clustalo": "clustalo", "muscle5": "muscle", "mafft": "mafft",
+                  "center_star": "biopython"}
 
 # A child forked from this Python process inherits its peak-RSS counter (~20 MB), so short runs can't be
 # measured directly. GNU time is tiny, and its %M is the true peak of the tool it forks.
@@ -108,7 +117,7 @@ def run_one(fam, method, timeout):
     with tempfile.TemporaryDirectory(prefix=f"msa_{method}_") as tmp:
         tmp = Path(tmp)
         shutil.copy(inp_path, tmp / "in.fa")
-        argv = [str(BIN / spec["argv"][0])] + spec["argv"][1:]
+        argv = list(spec["argv"]) if spec.get("absolute") else [str(BIN / spec["argv"][0])] + spec["argv"][1:]
         out_tmp = tmp / "out.fa"
         stdout_path = out_tmp if spec.get("stdout") else tmp / "stdout.txt"
 
@@ -159,17 +168,33 @@ def write_versions():
     for method, pkg in CONDA_PACKAGES.items():
         hits = [json.loads(p.read_text()) for p in meta.glob(f"{pkg}-*.json")]
         hits = [h for h in hits if h.get("name") == pkg]
-        lines.append(f"{method}\t{pkg}\t{hits[0]['version'] if hits else 'NOT INSTALLED'}")
+        if hits:
+            version = hits[0]["version"]
+        else:
+            try:
+                version = importlib.metadata.version(pkg)
+            except importlib.metadata.PackageNotFoundError:
+                version = "NOT INSTALLED"
+        lines.append(f"{method}\t{pkg}\t{version}")
     (RESULTS / "tool_versions.txt").write_text("\n".join(lines) + "\n")
+
+
+def set_dataset(name):
+    global INPUT_DIR, RESULTS, RUNS_CSV
+    INPUT_DIR = DATASETS[name]["inputs"]
+    RESULTS = DATASETS[name]["results"]
+    RUNS_CSV = RESULTS / "runs.csv"
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--dataset", choices=list(DATASETS), default="homstrad")
     ap.add_argument("--methods", nargs="+", default=list(METHODS), choices=list(METHODS))
     ap.add_argument("--families", nargs="+", default=None)
     ap.add_argument("--workers", type=int, default=1)
     ap.add_argument("--timeout", type=float, default=600)
     args = ap.parse_args()
+    set_dataset(args.dataset)
 
     families = args.families or sorted(p.stem for p in INPUT_DIR.glob("*.fa"))
     missing = [f for f in families if not (INPUT_DIR / f"{f}.fa").exists()]
@@ -178,7 +203,7 @@ def main():
 
     if not Path(GNU_TIME[0]).exists():
         sys.exit(f"{GNU_TIME[0]} not found (needed for peak-memory measurement)")
-    RESULTS.mkdir(exist_ok=True)
+    RESULTS.mkdir(parents=True, exist_ok=True)
     write_versions()
 
     jobs = [(f, m) for f in families for m in args.methods

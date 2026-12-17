@@ -1,6 +1,6 @@
 """Sum-of-pairs (SP), modeler and total-column (TC) scores of predicted alignments against references.
 
-Usage: python src/score.py score-all [--methods M ...]
+Usage: python src/score.py score-all [--methods M ...] [--dataset {homstrad,balibase}]
 """
 
 import argparse
@@ -9,13 +9,25 @@ import sys
 from itertools import combinations
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[1]
-REF_DIR = ROOT / "data" / "refs"
-ALN_DIR = ROOT / "results" / "alignments"
-SCORES_CSV = ROOT / "results" / "scores.csv"
+DATASETS = {
+    "homstrad": dict(refs=ROOT / "data" / "refs", results=ROOT / "results"),
+    "balibase": dict(refs=ROOT / "data" / "balibase" / "refs", results=ROOT / "results" / "balibase"),
+}
+REF_DIR = DATASETS["homstrad"]["refs"]
+ALN_DIR = DATASETS["homstrad"]["results"] / "alignments"
+SCORES_CSV = DATASETS["homstrad"]["results"] / "scores.csv"
 GAPS = set("-.")
+
+
+def set_dataset(name):
+    global REF_DIR, ALN_DIR, SCORES_CSV
+    REF_DIR = DATASETS[name]["refs"]
+    ALN_DIR = DATASETS[name]["results"] / "alignments"
+    SCORES_CSV = DATASETS[name]["results"] / "scores.csv"
 
 
 def read_fasta(path):
@@ -71,6 +83,25 @@ def aligned_pairs(columns):
     return pairs
 
 
+def _pair_keys(columns, offsets, n_residues):
+    """Aligned residue pairs as unique int64 keys (global index a < b encoded as a * n_residues + b).
+
+    Equivalent to aligned_pairs(), but large families (100+ sequences) produce millions of pairs, which
+    is too slow and memory-hungry as a set of Python tuples.
+    """
+    chunks, triu = [], {}
+    for col in columns:
+        n = len(col)
+        if n < 2:
+            continue
+        ids = np.sort(np.fromiter((offsets[sid] + i for sid, i in col), dtype=np.int64, count=n))
+        if n not in triu:
+            triu[n] = np.triu_indices(n, 1)
+        a, b = triu[n]
+        chunks.append(ids[a] * n_residues + ids[b])
+    return np.concatenate(chunks) if chunks else np.empty(0, dtype=np.int64)
+
+
 def _ratio(num, den):
     return num / den if den else math.nan
 
@@ -78,8 +109,13 @@ def _ratio(num, den):
 def score_pair(ref, pred):
     """Return dict(sp, tc, modeler) for pred scored against ref (dicts of id -> aligned string)."""
     ref_cols, pred_cols = alignment_columns(ref), alignment_columns(pred)
-    ref_pairs, pred_pairs = aligned_pairs(ref_cols), aligned_pairs(pred_cols)
-    shared = len(ref_pairs & pred_pairs)
+    offsets, n_residues = {}, 0
+    for sid in sorted(ref):
+        offsets[sid] = n_residues
+        n_residues += sum(c not in GAPS for c in ref[sid])
+    ref_pairs = _pair_keys(ref_cols, offsets, n_residues)
+    pred_pairs = _pair_keys(pred_cols, offsets, n_residues)
+    shared = len(np.intersect1d(ref_pairs, pred_pairs, assume_unique=True))
     ref_tc_cols = [c for c in ref_cols if len(c) >= 2]
     pred_col_set = set(pred_cols)
     return dict(
@@ -124,6 +160,9 @@ def score_all(methods=None):
                 skipped += 1
 
     df = pd.DataFrame(rows, columns=["family", "method", "sp", "tc", "modeler"])
+    if SCORES_CSV.exists():
+        kept = pd.read_csv(SCORES_CSV)
+        df = pd.concat([kept[~kept.method.isin(methods)], df], ignore_index=True)
     df = df.sort_values(["method", "family"]).reset_index(drop=True)
     df.to_csv(SCORES_CSV, index=False)
     print(f"Wrote {len(df)} rows to {SCORES_CSV.relative_to(ROOT)} ({skipped} skipped)\n")
@@ -138,8 +177,10 @@ def main():
     sub = ap.add_subparsers(dest="cmd", required=True)
     p = sub.add_parser("score-all", help="score results/alignments/<method>/*.fa against data/refs/")
     p.add_argument("--methods", nargs="+", default=None)
+    p.add_argument("--dataset", choices=list(DATASETS), default="homstrad")
     args = ap.parse_args()
     if args.cmd == "score-all":
+        set_dataset(args.dataset)
         score_all(args.methods)
 
 

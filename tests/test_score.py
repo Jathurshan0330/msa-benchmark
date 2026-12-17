@@ -62,6 +62,21 @@ def test_all_gap_columns_ignored():
     assert score_pair(REF, padded) == score_pair(REF, SHIFTED)
 
 
+def test_pair_keys_match_tuple_pairs():
+    from score import alignment_columns, aligned_pairs
+
+    pred_path = ROOT / "results" / "alignments" / "clustalw" / "glob.fa"
+    if not pred_path.exists():
+        pytest.skip("run src/run_tools.py first")
+    ref = read_fasta(ROOT / "data" / "refs" / "glob.fa")
+    pred = read_fasta(pred_path)
+    ref_pairs, pred_pairs = aligned_pairs(alignment_columns(ref)), aligned_pairs(alignment_columns(pred))
+    shared = len(ref_pairs & pred_pairs)
+    s = score_pair(ref, pred)
+    assert s["sp"] == shared / len(ref_pairs)
+    assert s["modeler"] == shared / len(pred_pairs)
+
+
 def test_mismatched_sequences_raise():
     with pytest.raises(ValueError):
         check_compatible(REF, {"s0": "ACD", "s1": "ACD", "s2": "AD-"})
